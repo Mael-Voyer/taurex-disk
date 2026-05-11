@@ -10,25 +10,15 @@ TauREx-Disk is designed for the atmospheric characterization of directly imaged 
 - `direct_disk_silicates` : atmosphere + small grain emission
 - `direct_disk_full` : atmosphere + blackbody + small grain emission
 
-The silicate emission model uses precomputed `Qext` and `Qscat` grids to compute absorption efficiencies:
+The small grain emission model uses precomputed `Qext` and `Qscat` grids to compute absorption efficiencies from  [TauREx-PCQ](https://zenodo.org/records/18784056):
 
-\[
-Q_{\rm abs} = Q_{\rm ext} - Q_{\rm scat}
-\]
+$$Q_{\rm abs} = Q_{\rm ext} - Q_{\rm scat}$$
+
 
 and integrates over a grain size distribution:
 
-\[
-F_{\nu}^{\rm disk}
-=
-C
-\int_{a_{\min}}^{a_{\max}}
-\pi a^2
-a^{-3.5}
-Q_{\rm abs}(a,\nu)
-B_\nu(T_{\rm sil})
-\, da
-\]
+
+$$F_{\nu}^{\rm disk} =C\int_{a_{\min}}^{a_{\max}}\pi a^2a^{-3.5}Q_{\rm abs}(a,\nu)B_\nu(T_{\rm sil})\, da$$
 
 The plugin was initially developed to investigate silicate emission and infrared excesses in young planetary-mass companions.
 
@@ -46,7 +36,6 @@ For any inquiries, please contact: mael.voyer@u-paris.fr
 - ✅ Fully retrievable disk temperatures and amplitudes
 - ✅ Grain size distribution retrievals
 - ✅ Uses precomputed Mie grids (`Qext`, `Qscat`)
-- ✅ Efficient interpolation in grain size and spectral space
 - ✅ Compatible with arbitrary silicate opacity grids provided as `.h5` files
 
 ---
@@ -56,8 +45,8 @@ For any inquiries, please contact: mael.voyer@u-paris.fr
 | Model keyword | Description |
 |---|---|
 | `direct_disk_bb` | Atmosphere + blackbody disk emission |
-| `direct_disk_silicates` | Atmosphere + optically thin silicate grain emission |
-| `direct_disk_full` | Atmosphere + blackbody + silicate grain emission |
+| `direct_disk_silicates` | Atmosphere + optically thin small grain emission |
+| `direct_disk_full` | Atmosphere + blackbody + optically thin small grain emission |
 
 ---
 
@@ -84,12 +73,7 @@ Qabs = Qext - Qscat
 
 The blackbody model adds a simple continuum component:
 
-\[
-F_{\nu}^{\rm disk}
-=
-C_{\rm BB}
-B_\nu(T_{\rm BB})
-\]
+$$F_{\nu}^{\rm disk}=C_{\rm BB}B_\nu(T_{\rm BB})$$
 
 This model is useful for:
 - infrared excesses
@@ -106,21 +90,11 @@ This model is useful for:
 
 ---
 
-## 2. Silicate grain emission model
+## 2. Optically thin small grain emission model
 
 The silicate model computes thermal emission from an optically thin grain population:
 
-\[
-F_{\nu}^{\rm disk}
-=
-C_{\rm sil}
-\int
-\pi a^2
-a^{-3.5}
-Q_{\rm abs}(a,\nu)
-B_\nu(T_{\rm sil})
-\, da
-\]
+$$F_{\nu}^{\rm disk}=C_{\rm sil}\int\pi a^2a^{-3.5}Q_{\rm abs}(a,\nu)B_\nu(T_{\rm sil})\, da$$
 
 using:
 - precomputed Mie grids
@@ -132,11 +106,11 @@ using:
 
 | Name | Description |
 |---|---|
-| `disk_silicates_T` | Silicate grain temperature (K) |
+| `disk_silicates_T` | Small grain temperature (K) |
 | `disk_silicates_cste` | Multiplicative scaling constant |
 | `disk_silicates_size_min` | Minimum grain radius (µm) |
 | `disk_silicates_size_max` | Maximum grain radius (µm) |
-| `number_silicates_parts` | Number of grain-size integration samples |
+| `number_silicates_parts` | Number of grain-size integration samples, default = 10 |
 | `silicates_Qext_path` | Path to `Qext` grid |
 | `silicates_Qscat_path` | Path to `Qscat` grid |
 
@@ -149,15 +123,8 @@ The full model combines:
 - blackbody disk emission
 - silicate grain emission
 
-\[
-F_{\rm total}
-=
-F_{\rm atmosphere}
-+
-F_{\rm BB\,disk}
-+
-F_{\rm silicate\,disk}
-\]
+
+$$F_{\rm total}=F_{\rm atmosphere}+F_{\rm BB\,disk}+F_{\rm silicate\,disk}$$
 
 This model enables hierarchical testing of:
 - continuum infrared excesses
@@ -173,14 +140,6 @@ This model enables hierarchical testing of:
 ```python
 [Model]
 model_type = direct_disk_bb
-
-    [[Temperature]]
-    profile_type = isothermal
-    T = 1200
-
-    [[Chemistry]]
-    chemistry_type = taurex
-
 disk_T = 500
 disk_cste = 10
 ```
@@ -195,12 +154,9 @@ model_type = direct_disk_silicates
 
 disk_silicates_T = 600
 disk_silicates_cste = 1
-
 disk_silicates_size_min = 0.01
 disk_silicates_size_max = 10
-
 number_silicates_parts = 15
-
 silicates_Qext_path = path_to_Qext_grid.h5
 silicates_Qscat_path = path_to_Qscat_grid.h5
 ```
@@ -239,9 +195,7 @@ silicates_Qscat_path = path_to_Qscat_grid.h5
 
 - The grain-size distribution is currently fixed to:
 
-\[
-n(a)\propto a^{-3.5}
-\]
+$$n(a)\propto a^{-3.5}$$
 
 - The accuracy of the silicate model depends on the wavelength and radius coverage of the provided opacity grids.
 
@@ -249,18 +203,6 @@ n(a)\propto a^{-3.5}
 
 ---
 
-# 🚀 Future developments
-
-Planned developments include:
-- additional dust species
-- multi-temperature dust populations
-- radial disk structures
-- optically thick disk models
-- scattered-light contributions
-- accretion luminosity components
-- self-consistent circumplanetary disk radiative transfer
-
----
 
 # 📚 Citation
 
