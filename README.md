@@ -203,10 +203,8 @@ $$n(a)\propto a^{-3.5}$$
 
 ---
 
-
 # 📚 Citation
 
 If you use TauREx-Disk in your work, please cite:
-- TauREx 3
-- TauREx-PCQ
-- and the corresponding TauREx-Disk publication (in preparation)
+- The TauREx-Disk publication (in preparation)
+- The TauREx-PCQ paper [Voyer & Changeat (2026)](https://doi.org/10.1051/0004-6361/202558469) if you use the precomputed grids for the particles opacities
