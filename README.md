@@ -1,210 +1,134 @@
-# TauREx-Disk: Circumplanetary Disk Emission for TauREx 3
+# TauREx-Disk
 
----
+TauREx-Disk extends the direct imaging model in [TauREx 3](https://github.com/ucl-exoplanets/TauREx3_public) to fit a planetary atmosphere together with infrared emission from circumplanetary material. It was initially developed to investigate silicate emission and dusty excesses in young planetary-mass companions such as HD 106906 b.
 
-This plugin provides **circumplanetary disk and dusty emission models** for [TauREx 3](https://github.com/ucl-exoplanets/TauREx3_public), extending the direct imaging capabilities of TauREx. The plugin enables atmospheric retrievals including additional infrared emission components such as blackbody disk emission and optically thin small grain populations (silicates, etc.).
+## Installation
 
-TauREx-Disk is designed for the atmospheric characterization of directly imaged exoplanets and planetary-mass companions exhibiting infrared excesses, silicate features or potential circumplanetary material. The plugin currently provides three disk emission models:
+From the repository directory, install the plugin in the Python environment where you run TauREx.
 
-- `direct_disk_bb` : atmosphere + blackbody disk emission
-- `direct_disk_silicates` : atmosphere + small grain emission
-- `direct_disk_full` : atmosphere + blackbody + small grain emission
-
-The small grain emission model uses precomputed `Qext` and `Qscat` grids to compute absorption efficiencies from  [TauREx-PCQ](https://zenodo.org/records/18784056):
-
-$$Q_{\rm abs} = Q_{\rm ext} - Q_{\rm scat}$$
-
-
-and integrates over a grain size distribution:
-
-
-$$F_{\nu}^{\rm disk} =C\int_{a_{\min}}^{a_{\max}}\pi a^2a^{-3.5}Q_{\rm abs}(a,\nu)B_\nu(T_{\rm sil})\, da$$
-
-The plugin was initially developed to investigate silicate emission and infrared excesses in young planetary-mass companions.
-
-For any inquiries, please contact: mael.voyer@u-paris.fr
-
----
-
-## 🔧 Features
-
-- ✅ Compatible with TauREx direct imaging retrievals
-- ✅ Supports additional circumplanetary disk emission components
-- ✅ Blackbody disk emission model
-- ✅ Physically motivated silicate grain emission model
-- ✅ Combined blackbody + silicate emission model
-- ✅ Fully retrievable disk temperatures and amplitudes
-- ✅ Grain size distribution retrievals
-- ✅ Uses precomputed Mie grids (`Qext`, `Qscat`)
-- ✅ Compatible with arbitrary silicate opacity grids provided as `.h5` files
-
----
-
-# 🔧 Available Models
-
-| Model keyword | Description |
-|---|---|
-| `direct_disk_bb` | Atmosphere + blackbody disk emission |
-| `direct_disk_silicates` | Atmosphere + optically thin small grain emission |
-| `direct_disk_full` | Atmosphere + blackbody + optically thin small grain emission |
-
----
-
-## 🔧 Required opacity grid format
-
-The silicate models require `.h5` opacity grids containing:
-
-- A `radius_grid` dataset with particle radii in microns (length `a`)
-- A `wavenumber_grid` dataset with wavenumbers in cm$^{-1}$ (length `b`)
-- A `Qext` dataset with extinction efficiencies of shape (`a`, `b`)
-- A `Qscat` dataset with scattering efficiencies of shape (`a`, `b`)
-
-The silicate absorption efficiencies are internally computed as:
-
-```python
-Qabs = Qext - Qscat
+```bash
+python -m pip install .
 ```
 
----
+## Choosing a model
 
-# 🔧 Disk Models
+| TauREx model keyword | Components added to the planetary atmosphere |
+| --- | --- |
+| `direct_disk_bb` | One or more blackbody continua |
+| `direct_disk_silicates` | One or more optically thin grain populations, each with its own absorption-efficiency grid |
+| `direct_disk_full` | Both families, with independent numbers of blackbodies and grain populations |
 
-## 1. Blackbody disk model
+The full model evaluates the planetary atmosphere once and adds the flux from each disk component at the system distance. Each blackbody has its own temperature and normalization. For each grain population, the model weights the Planck spectrum by the absorption cross section integrated over the grain-size distribution,
 
-The blackbody model adds a simple continuum component:
+$$
+F_{\lambda,j}^{\rm dust}
+= \frac{C_j}{d^2} B_\lambda(T_j)
+\int_{a_{\min,j}}^{a_{\max,j}}
+\pi a^2 Q_{\rm abs,j}(a,\lambda)\,a^{-3.5}\,\mathrm{d}a .
+$$
 
-$$F_{\nu}^{\rm disk}=C_{\rm BB}B_\nu(T_{\rm BB})$$
+Here $d$ is the system distance and $C_j$ is the fitted normalization. All grains within a component have the same temperature. Separate components can represent different materials or the same material at different temperatures. The model assumes optically thin dust emission and omits radial structure and self-absorption.
 
-This model is useful for:
-- infrared excesses
-- unresolved circumplanetary emission
-- phenomenological disk modeling
-- rapid exploratory retrievals
+## Parfile examples
 
-### Parameters
+These excerpts belong in a TauREx direct imaging parfile alongside the usual atmosphere, planet, and star sections. The numerical values illustrate the syntax. Replace the grid paths with your own.
 
-| Name | Description |
-|---|---|
-| `disk_T` | Disk blackbody temperature (K) |
-| `disk_cste` | Multiplicative scaling constant |
+### Two blackbody components
 
----
-
-## 2. Optically thin small grain emission model
-
-The silicate model computes thermal emission from an optically thin grain population:
-
-$$F_{\nu}^{\rm disk}=C_{\rm sil}\int\pi a^2a^{-3.5}Q_{\rm abs}(a,\nu)B_\nu(T_{\rm sil})\, da$$
-
-using:
-- precomputed Mie grids
-- interpolation in grain size
-- interpolation onto the TauREx spectral grid
-- numerical integration over grain radius
-
-### Parameters
-
-| Name | Description |
-|---|---|
-| `disk_silicates_T` | Small grain temperature (K) |
-| `disk_silicates_cste` | Multiplicative scaling constant |
-| `disk_silicates_size_min` | Minimum grain radius (µm) |
-| `disk_silicates_size_max` | Maximum grain radius (µm) |
-| `number_silicates_parts` | Number of grain-size integration samples, default = 10 |
-| `silicates_Qext_path` | Path to `Qext` grid |
-| `silicates_Qscat_path` | Path to `Qscat` grid |
-
----
-
-## 3. Full disk model
-
-The full model combines:
-- planetary atmosphere
-- blackbody disk emission
-- silicate grain emission
-
-
-$$F_{\rm total}=F_{\rm atmosphere}+F_{\rm BB\,disk}+F_{\rm silicate\,disk}$$
-
-This model enables hierarchical testing of:
-- continuum infrared excesses
-- silicate spectral features
-- multi-component disk emission
-
----
-
-# 💡 Usage Example in a TauREx parameter file (`parfile`)
-
-## Blackbody disk model
-
-```python
+```ini
 [Model]
 model_type = direct_disk_bb
-disk_T = 500
-disk_cste = 10
+disk_T = 350, 800
+disk_cste = 1e17, 2e16
 ```
 
----
+Here the first normalization belongs to the 350 K component and the second to the 800 K component. For one blackbody, supply a single value for each parameter.
 
-## Silicate disk model
+### One silicate population
 
-```python
+```ini
 [Model]
 model_type = direct_disk_silicates
-
+silicates_Qabs_path = grids/SiO_Qabs_grid.h5
 disk_silicates_T = 600
-disk_silicates_cste = 1
+disk_silicates_cste = 5e13
 disk_silicates_size_min = 0.01
-disk_silicates_size_max = 10
-number_silicates_parts = 15
-silicates_Qext_path = path_to_Qext_grid.h5
-silicates_Qscat_path = path_to_Qscat_grid.h5
+disk_silicates_size_max = 1.0
+number_silicates_parts = 20
 ```
 
----
+### One blackbody plus SiO and MgFeSiO₄
 
-## Full disk model
+The order of the grid paths defines the dust component indices. In this example SiO is component 1 and MgFeSiO₄ is component 2. They have independent temperatures, normalizations, and upper grain-size limits, with one shared lower grain-size limit.
 
-```python
+```ini
 [Model]
 model_type = direct_disk_full
+disk_T = 800
+disk_cste = 1e17
 
-disk_T = 400
-disk_cste = 5
-
-disk_silicates_T = 700
-disk_silicates_cste = 0.5
-
+silicates_Qabs_path = grids/SiO_Qabs_grid.h5, grids/MgFeSiO4_Qabs_grid.h5
+disk_silicates_T = 900, 400
+disk_silicates_cste = 5e13, 1e15
 disk_silicates_size_min = 0.01
-disk_silicates_size_max = 30
+disk_silicates_size_min_share = True
+disk_silicates_size_max = 0.5, 2.0
+number_silicates_parts = 20
 
-silicates_Qext_path = path_to_Qext_grid.h5
-silicates_Qscat_path = path_to_Qscat_grid.h5
+[Fitting]
+disk_T:fit = True
+disk_silicates_T_1:fit = True
+disk_silicates_T_2:fit = True
+disk_silicates_size_min_share:fit = True
 ```
 
----
+## Component lists and fitting names
 
-# ⚠️ Limitations
+For blackbodies, the longer of `disk_T` and `disk_cste` determines the component count. For silicates, each entry in `silicates_Qabs_path` defines one component. Numeric parameters accept either one value for all components in that family or a list with one value per component. Repeating a grid path lets two populations use the same material.
 
-- The silicate model currently assumes:
-  - optically thin emission
-  - a single grain temperature
-  - a single grain size distribution
-  - no radial disk structure
-  - no self-absorption
+| Parameter | Meaning | Default |
+| --- | --- | --- |
+| `disk_T` | Blackbody temperature (K) | 500 |
+| `disk_cste` | Blackbody normalization | 1 |
+| `disk_silicates_T` | Grain temperature (K) | 500 |
+| `disk_silicates_cste` | Grain emission normalization | 1 |
+| `disk_silicates_size_min` | Lower grain radius (µm) | 0.001 |
+| `disk_silicates_size_max` | Upper grain radius (µm) | 30 |
+| `number_silicates_parts` | Log-spaced radius samples for integration, at least two per population | 10 |
+| `silicates_Qabs_path` | HDF5 grid path for each grain population | Required for grain emission |
 
-- The grain-size distribution is currently fixed to:
+Each of the six physical parameters in the first six rows has its own boolean `_share` flag, which defaults to `False`. Grid paths and integration counts are fixed model inputs. A scalar gives all components the same starting value. Set the sharing flag explicitly to keep that value tied during retrieval. If you supply a list for a shared parameter, its initial values must agree.
 
-$$n(a)\propto a^{-3.5}$$
+| Configuration | Parameter name in `[Fitting]`, using grain temperature as the example |
+| --- | --- |
+| One grain population | `disk_silicates_T` |
+| Two populations with independent temperatures | `disk_silicates_T_1`, `disk_silicates_T_2` |
+| Multiple populations with `disk_silicates_T_share = True` in `[Model]` | `disk_silicates_T_share` |
 
-- The accuracy of the silicate model depends on the wavelength and radius coverage of the provided opacity grids.
+Blackbody and silicate indices are counted separately from 1. A shared silicate temperature therefore leaves the blackbody temperatures independent.
 
-- Grain radii outside of the provided `radius_grid` range will use the closest available grid point.
+## Absorption-efficiency grids
 
----
+Supply one HDF5 file per material. Each file contains three datasets.
 
-# 📚 Citation
+| Dataset | Shape | Contents |
+| --- | --- | --- |
+| `radius_grid` | `(n_radius,)` | Grain radii in µm |
+| `wavenumber_grid` | `(n_wn,)` | Wavenumbers in cm⁻¹ |
+| `Qabs` | `(n_radius, n_wn)` | Dimensionless absorption efficiencies, indexed by radius then wavenumber |
 
-If you use TauREx-Disk in your work, please cite:
-- The TauREx-Disk publication (in preparation)
-- The TauREx-PCQ paper [Voyer & Changeat (2026)](https://doi.org/10.1051/0004-6361/202558469) if you use the precomputed grids for the particles opacities
+Both axes must contain at least two positive, finite, strictly monotonic values. Ascending and descending axes are supported when the rows and columns of `Qabs` follow the same ordering. Different materials may use different grids.
+
+The model linearly interpolates efficiencies in radius, integrates over grain size, and interpolates the resulting spectrum onto the TauREx wavenumber grid. Outside the tabulated wavenumber range, that material contributes zero flux. Outside the tabulated radius range, the model linearly extrapolates from the nearest two rows. Choose grain-size priors within the grid coverage to keep the calculation in the interpolated regime.
+
+**Migrating an existing parfile.** For legacy extinction and scattering grids on identical radius and wavenumber axes, compute `Qabs = Qext - Qscat` once and save it alongside those axes. Replace `silicates_Qext_path` and `silicates_Qscat_path` with `silicates_Qabs_path`. Single-component fitting names retain their unnumbered form.
+
+## Future developments
+
+Planned developments include radial disk structure, optically thick emission, scattered light, accretion luminosity, and self-consistent circumplanetary disk radiative transfer.
+
+## Citation and contact
+
+If you use TauREx-Disk in your work, please cite TauREx 3, TauREx-PCQ, and the corresponding TauREx-Disk publication (in preparation).
+
+For inquiries, contact Maël Voyer at mael.voyer@u-paris.fr.
